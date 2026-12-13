@@ -16,7 +16,11 @@ Connections set `PRAGMA foreign_keys=ON`, `PRAGMA journal_mode=WAL`, and a busy 
 
 ## 4. Bearer sessions and scrypt passwords
 
-Passwords are hashed with `hashlib.scrypt`. Only the hash is stored. A session is a random token. The database stores its SHA-256. The browser keeps the token in `localStorage` under `caterpro.session` and sends `Authorization: Bearer`. Sessions last 14 days.
+Passwords are hashed with `hashlib.scrypt` and a random salt. Only that hash is stored. There is no reversible copy of the password. A session is a random token. The database stores its SHA-256. The browser keeps the token in `localStorage` under `caterpro.session` and sends `Authorization: Bearer`. Sessions last 14 days.
+
+Login and register share a sliding window (`AUTH_RATE_LIMIT` attempts per `AUTH_RATE_WINDOW_SECONDS`, per client address). The next attempt is `429` with `Retry-After`. Auth failures use `AuthError`. Booking and catalog rules use `BookingError`.
+
+Every response sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a content security policy that allows the built pages and `/docs`.
 
 Roles are `customer`, `staff`, `admin`, and `superadmin`. Registration creates a customer. The Admin sign-in door accepts staff and admin so the kitchen can use one form. Superadmin is refused on the customer and admin doors.
 
@@ -24,13 +28,21 @@ Roles are `customer`, `staff`, `admin`, and `superadmin`. Registration creates a
 
 Demo passwords are `CaterPro-Superadmin`, `CaterPro-Admin`, `CaterPro-Staff`, and `CaterPro-Customer`. They are for a laptop. In production, staff and the demo customer are not created. Startup refuses a demo or blank superadmin or admin password when that account is missing or when the stored hash still matches a demo password. `ALLOW_DEFAULT_PASSWORDS=true` logs a warning and continues. Stored passwords are never overwritten by environment values.
 
-## 6. Capacity is events per meal per day
+## 6. Capacity is an atomic per-day counter
 
-Meal slots are standing rows: Breakfast, Lunch, High Tea, Dinner. Each has a daily event capacity. A booking occupies one seat on its event date. Cancelling frees the seat. The count is not a guest count. Guest count is a separate field and is checked against each dish's minimum.
+Meal slots are standing rows: Breakfast, Lunch, High Tea, Dinner. Each has a daily event capacity. `slot_holds` stores `booked_count` for one slot on one date. A booking reserves a seat with:
+
+```sql
+UPDATE slot_holds
+SET booked_count = booked_count + 1
+WHERE meal_slot_id = :slot AND event_date = :day AND booked_count < :capacity
+```
+
+The seat is taken only when that update changes one row. A second request that races waits on SQLite's write lock and then sees the new count. Cancellation runs the matching decrement while `booked_count > 0`. The count is events, not guests. Guest count is checked against each dish's minimum.
 
 ## 7. Prices are integer rupees, snapshotted on the line
 
-Menu prices are whole rupees. The booking stores `subtotal` and `total`. For this version they are equal: there is no tax or service fee. Each line copies the dish name, dietary mark, unit, quantity, unit price, and line total so a later menu edit does not change a booking that was already sent.
+Menu prices and quantities are integers. Line totals are `price * quantity` in whole rupees, not binary floats. The booking stores `subtotal` and `total`. For this version they are equal: there is no tax or service fee. Each line copies the dish name, dietary mark, unit, quantity, unit price, and line total so a later menu edit does not change a booking that was already sent.
 
 ## 8. Cancellation cutoff is the meal start
 
@@ -40,6 +52,12 @@ A customer may cancel while the status is `pending` or `confirmed` and the shop 
 
 Production does not run a separate static host. FastAPI serves `frontend/dist`. Client routes receive `index.html`. A missing file that has an extension is a 404. `/api/*` is never replaced with `index.html`. `GET /api/health` is the process health check.
 
-## 10. Hidden dishes stay in the database
+Routes live in `backend/app/routers/`. `main.py` builds the app, runs startup seeding, adds CORS and security headers, registers the routers, and mounts the SPA.
+
+## 10. SQLite stays until there is a second instance
+
+One Render instance and one disk file is the deployment. Back up with `sqlite3 /data/caterpro.db ".backup …"` so the WAL is included, and store that file off the host. Scaling out means PostgreSQL in `DATABASE_URL`, not a second process on the same SQLite file. The slot SQL is written so that move does not need a new reservation algorithm.
+
+## 11. Hidden dishes stay in the database
 
 The kitchen hides a category or a dish. Past booking lines keep their copied name and price. The public menu omits unavailable dishes and inactive categories. Seeing the hidden rows requires a kitchen session.

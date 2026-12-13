@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { api, formatTime, rupees, unitPrice } from "../api";
+import { quoteTotal } from "../quote";
 import type { Booking, MenuItem, MealSlot, ShopMeta } from "../types";
 import { DietaryMark, ErrorNote, Field } from "../ui";
 
@@ -71,7 +72,7 @@ export default function BookPage() {
       .map((item) => ({ item, quantity: quantities[item.id] ?? 0 }))
       .filter((line) => line.quantity > 0);
   }, [menu.data, quantities]);
-  const quote = quoteLines.reduce((sum, line) => sum + line.item.price * line.quantity, 0);
+  const quote = quoteTotal(quoteLines.map((line) => ({ price: line.item.price, quantity: line.quantity })));
   const grouped = useMemo(() => {
     const map = new Map<string, MenuItem[]>();
     for (const item of menu.data ?? []) {

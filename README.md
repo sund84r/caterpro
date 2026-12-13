@@ -66,8 +66,12 @@ Local demo passwords:
 
 ```bash
 cd backend && python -m pytest
-cd frontend && npm run build
+cd frontend && npm test && npm run build
 ```
+
+`npm test` runs Vitest. Login and register are rate limited (`AUTH_RATE_LIMIT`, `AUTH_RATE_WINDOW_SECONDS` in `.env.example`). A full window returns `429` and `Retry-After`.
+
+The public process is one instance because the database is a SQLite file on the Render disk. Back it up off the host with `sqlite3 /data/caterpro.db ".backup /tmp/caterpro-backup.db"`. A second instance needs PostgreSQL in `DATABASE_URL` instead of that file. See `docs/architecture.md`.
 
 ## Deploy
 

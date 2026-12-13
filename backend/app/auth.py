@@ -4,7 +4,7 @@ import hashlib
 import secrets
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,12 +12,11 @@ from sqlalchemy.orm import Session
 from app.clock import Clock
 from app.config import settings
 from app.database import get_db
-from app.errors import BookingError, normalize_phone
+from app.errors import AuthError, BookingError, normalize_phone
 from app.hosting import is_production
 from app.models import Account, AuthSession
 from app.schemas import AccountOut, LoginIn, RegisterIn, SessionOut
 
-router = APIRouter(prefix="/auth", tags=["auth"])
 _bearer = HTTPBearer(auto_error=False)
 
 _SCRYPT_N = 2**14
@@ -29,6 +28,7 @@ KITCHEN_ROLES = {"staff", "admin", "superadmin"}
 
 
 def hash_password(password: str) -> str:
+    """One-way salted scrypt. The plaintext is not stored and cannot be reversed."""
     salt = secrets.token_hex(16)
     digest = hashlib.scrypt(
         password.encode(),
@@ -94,17 +94,17 @@ def get_current_account(
     db: Session = Depends(get_db),
 ) -> Account:
     if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
-        raise BookingError("Sign in to continue.", 401)
+        raise AuthError("Sign in to continue.", 401)
     row = db.scalar(select(AuthSession).where(AuthSession.token_hash == _hash_token(credentials.credentials)))
     if row is None:
-        raise BookingError("Sign in to continue.", 401)
+        raise AuthError("Sign in to continue.", 401)
     account = db.get(Account, row.account_id)
     if account is None:
-        raise BookingError("Sign in to continue.", 401)
+        raise AuthError("Sign in to continue.", 401)
     if row.expires_at <= request.app.state.clock.now():
         db.delete(row)
         db.commit()
-        raise BookingError("Sign in to continue.", 401)
+        raise AuthError("Sign in to continue.", 401)
     return account
 
 
@@ -120,13 +120,13 @@ def optional_account(
 
 def require_customer(account: Account = Depends(get_current_account)) -> Account:
     if account.role != "customer":
-        raise BookingError("Sign in with a customer account to book an event.", 403)
+        raise AuthError("Sign in with a customer account to book an event.", 403)
     return account
 
 
 def require_kitchen(account: Account = Depends(get_current_account)) -> Account:
     if account.role not in KITCHEN_ROLES:
-        raise BookingError("You do not have access to that.", 403)
+        raise AuthError("You do not have access to that.", 403)
     return account
 
 
@@ -150,7 +150,7 @@ def register_customer(db: Session, payload: RegisterIn, clock: Clock) -> Session
     phone = normalize_phone(payload.phone)
     existing = db.scalar(select(Account).where(Account.phone == phone))
     if existing is not None:
-        raise BookingError("An account with this mobile number already exists.")
+        raise AuthError("An account with this mobile number already exists.", 400)
     account = Account(
         name=payload.name.strip(),
         phone=phone,
@@ -169,13 +169,13 @@ def login_account(db: Session, payload: LoginIn, clock: Clock) -> SessionOut:
     except BookingError:
         account = None
     if account is None or not verify_password(payload.password, account.password_hash):
-        raise BookingError("The mobile number or password is not right.", 401)
+        raise AuthError("The mobile number or password is not right.", 401)
     if not _door_allowed(account, payload.role):
         if account.role == "superadmin":
-            raise BookingError("That sign-in is not available here.", 401)
+            raise AuthError("That sign-in is not available here.", 401)
         if account.role == "customer":
-            raise BookingError("Use the customer sign-in for this account.", 401)
-        raise BookingError("Use the admin sign-in for this account.", 401)
+            raise AuthError("Use the customer sign-in for this account.", 401)
+        raise AuthError("Use the admin sign-in for this account.", 401)
     return issue_session(db, account, clock)
 
 
@@ -249,34 +249,3 @@ def seed_accounts(db: Session, clock: Clock) -> None:
         clock=clock,
     )
 
-
-@router.post("/register", response_model=SessionOut)
-def register(payload: RegisterIn, db: Session = Depends(get_db), clock: Clock = Depends(get_clock)) -> SessionOut:
-    result = register_customer(db, payload, clock)
-    db.commit()
-    return result
-
-
-@router.post("/login", response_model=SessionOut)
-def login(payload: LoginIn, db: Session = Depends(get_db), clock: Clock = Depends(get_clock)) -> SessionOut:
-    result = login_account(db, payload, clock)
-    db.commit()
-    return result
-
-
-@router.post("/logout")
-def logout(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    account: Account = Depends(get_current_account),
-    db: Session = Depends(get_db),
-) -> dict[str, bool]:
-    del account
-    if credentials is not None:
-        logout_account(db, credentials.credentials)
-        db.commit()
-    return {"ok": True}
-
-
-@router.get("/me", response_model=AccountOut)
-def me(account: Account = Depends(get_current_account)) -> AccountOut:
-    return account_out(account)

@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Time
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Time, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -74,6 +74,25 @@ class MealSlot(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     bookings: Mapped[list["Booking"]] = relationship(back_populates="meal_slot")
+    holds: Mapped[list["SlotHold"]] = relationship(back_populates="meal_slot")
+
+
+class SlotHold(Base):
+    """One counter per meal slot per event date.
+
+    Capacity is reserved with a conditional increment so two bookings cannot
+    both pass a read of the same count.
+    """
+
+    __tablename__ = "slot_holds"
+    __table_args__ = (UniqueConstraint("meal_slot_id", "event_date", name="uq_slot_hold_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    meal_slot_id: Mapped[int] = mapped_column(ForeignKey("meal_slots.id"), nullable=False)
+    event_date: Mapped[date] = mapped_column(Date, nullable=False)
+    booked_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    meal_slot: Mapped[MealSlot] = relationship(back_populates="holds")
 
 
 class Booking(Base):

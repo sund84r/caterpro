@@ -1,16 +1,17 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, UtensilsCrossed } from "lucide-react";
 import { api } from "./api";
-import BookPage from "./pages/BookPage";
-import BookingsPage from "./pages/BookingsPage";
-import CatalogAdminPage from "./pages/CatalogAdminPage";
-import CatalogPage from "./pages/CatalogPage";
-import HomePage from "./pages/HomePage";
-import LoginPage from "./pages/LoginPage";
-import StaffPage from "./pages/StaffPage";
 import { clearSession, readSession, useSession } from "./session";
 import { ThemeToggle } from "./theme";
+
+const HomePage = lazy(() => import("./pages/HomePage"));
+const CatalogPage = lazy(() => import("./pages/CatalogPage"));
+const BookPage = lazy(() => import("./pages/BookPage"));
+const BookingsPage = lazy(() => import("./pages/BookingsPage"));
+const LoginPage = lazy(() => import("./pages/LoginPage"));
+const StaffPage = lazy(() => import("./pages/StaffPage"));
+const CatalogAdminPage = lazy(() => import("./pages/CatalogAdminPage"));
 
 function navClass(active: boolean) {
   return active ? "font-semibold text-burgundy" : "text-ink/80 hover:text-ink";
@@ -95,6 +96,7 @@ export default function App() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">
+        <Suspense fallback={<p className="py-8 text-sm text-ink/70">Loading…</p>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/catalog" element={<CatalogPage />} />
@@ -133,6 +135,7 @@ export default function App() {
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </main>
     </div>
   );

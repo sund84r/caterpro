@@ -15,29 +15,37 @@ The database is SQLite. SQLAlchemy is the abstraction, so a later move to Postgr
 
 ## 2. Technology stack
 
-### Frontend
+### Frontend (`frontend/package.json`)
 
-- React 18
-- TypeScript
-- Vite
-- Tailwind CSS
-- Lucide React
-- TanStack Query
-- React Hook Form
-- Zod
-- React Router v6
+Dependencies:
 
-The dev server listens on port 5173 and proxies `/api` to `http://127.0.0.1:8000`.
+- `react` ^18.3.1 and `react-dom` ^18.3.1
+- `react-router-dom` ^6.30.0
+- `@tanstack/react-query` ^5.67.2
+- `react-hook-form` ^7.54.2, `@hookform/resolvers` ^3.10.0, and `zod` ^3.24.2
+- `lucide-react` ^0.468.0
 
-### Backend
+Dev dependencies:
 
-- Python 3.12
-- FastAPI
-- Pydantic v2 and pydantic-settings
-- SQLAlchemy 2.0
-- Alembic
-- Uvicorn
-- Pytest and httpx
+- `typescript` ^5.7.3
+- `vite` ^5.4.14 and `@vitejs/plugin-react` ^4.3.4
+- `tailwindcss` ^3.4.17, `postcss` ^8.5.3, and `autoprefixer` ^10.4.20
+- `vitest` ^2.1.8, `jsdom` ^25.0.1, `@testing-library/react` ^16.1.0, and `@testing-library/jest-dom` ^6.6.3
+- `@types/react` ^18.3.18 and `@types/react-dom` ^18.3.5
+
+Page components load with `React.lazy` and `Suspense`. The dev server listens on port 5173 and proxies `/api` to `http://127.0.0.1:8000`.
+
+### Backend (`backend/requirements.txt`)
+
+- `fastapi` 0.115.6
+- `uvicorn` 0.34.0
+- `sqlalchemy` 2.0.40
+- `alembic` 1.14.1
+- `pydantic` 2.10.6 and `pydantic-settings` 2.8.1
+- `httpx` 0.28.1
+- `pytest` 8.3.5
+
+Password hashing uses the standard library (`hashlib.scrypt`). There is no extra auth package.
 
 ### Database
 
@@ -92,13 +100,16 @@ Customer booking and the customer's own list require a customer session. Kitchen
 | Engine, sessions, SQLite pragmas, migrations | `backend/app/database.py` |
 | Tables | `backend/app/models.py` |
 | Request and response models | `backend/app/schemas.py` |
-| Domain errors and phone normalization | `backend/app/errors.py` |
-| Passwords, sessions, seeding, auth routes | `backend/app/auth.py` |
-| Menu queries, kitchen edits, menu seed | `backend/app/catalog.py` |
-| Slots, quotes, bookings, status | `backend/app/service.py` |
+| Auth errors, booking errors, phone normalization | `backend/app/errors.py` |
+| Passwords, sessions, seeding | `backend/app/auth.py` |
+| Menu seed and catalog helpers | `backend/app/catalog.py` |
+| Slots, quotes, bookings, atomic capacity | `backend/app/service.py` |
+| Auth rate limit | `backend/app/ratelimit.py` |
+| Security headers | `backend/app/security.py` |
 | Production password gate and CORS | `backend/app/hosting.py` |
 | Built frontend | `backend/app/spa.py` |
-| App wiring, lifespan, `/api/health` | `backend/app/main.py` |
+| Routers | `backend/app/routers/health.py`, `auth.py`, `catalog.py`, `bookings.py` |
+| App wiring, lifespan, middleware, router registration, SPA mount | `backend/app/main.py` |
 
 Routes commit their own session. `get_db` rolls the session back when a domain error escapes.
 
@@ -110,7 +121,9 @@ The subtotal is the sum of quantity times the dish price at the moment of bookin
 
 Status moves one step at a time: `pending` → `confirmed` → `preparing` → `dispatched` → `completed`. Kitchen staff can cancel from any step before completed. A customer can cancel only while the booking is pending or confirmed, and only before the meal's start time in `SHOP_TIMEZONE`.
 
-A slot is closed once that start time has passed. It is full when non-cancelled bookings for that date reach the slot capacity. Breakfast holds 4 events, high tea holds 4, and lunch and dinner hold 6.
+A slot is closed once that start time has passed. It is full when the per-date counter in `slot_holds` reaches the slot capacity. Reserving a seat is one conditional update: `booked_count` increments only while it is still below capacity, and the statement must change exactly one row. Cancellation decrements that counter. Breakfast holds 4 events, high tea holds 4, and lunch and dinner hold 6. Prices and quantities are integers. Line totals are `price * quantity` in whole rupees.
+
+`POST /api/auth/login` and `POST /api/auth/register` share a sliding window per client address (`AUTH_RATE_LIMIT`, `AUTH_RATE_WINDOW_SECONDS`). Past the window the response is `429` with `Retry-After`. Responses also send `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and a `Content-Security-Policy` that allows the built client, its fonts, menu image URLs, and Swagger UI on `/docs`.
 
 ## 6. Production hosting
 
@@ -121,3 +134,17 @@ The shop clock uses `SHOP_TIMEZONE` (default `Asia/Kolkata`) and stores a naive 
 `CATERPRO_ENV=production` does not create the staff or demo customer logins. Superadmin and admin are seeded when missing. Production refuses to start while a missing superadmin or admin account would be created with a demo or blank password, or while an existing superadmin or admin account still accepts a demo password. `ALLOW_DEFAULT_PASSWORDS=true` turns that refusal into a startup warning and the process continues. A configured demo password is not a problem when that superadmin or admin account already exists. Existing password hashes are not rewritten.
 
 `render.yaml` describes the Render service. The repository does not deploy it. The process binds `0.0.0.0:$PORT` and runs with one worker because the SQLite disk is single-instance.
+
+## 7. Beyond one instance
+
+SQLite on the Render disk is the right store for one instance. It is not a shared database for a second instance. Two processes writing one file will corrupt it or block on the lock.
+
+Take a copy off the host with the SQLite backup API so a live WAL is included:
+
+```bash
+sqlite3 /data/caterpro.db ".backup /tmp/caterpro-backup.db"
+```
+
+Copy that file to object storage or another machine. Do not copy the live file, the `-wal`, and the `-shm` by hand while the process is writing.
+
+A larger deployment changes `DATABASE_URL` to a PostgreSQL URL. SQLAlchemy and Alembic already sit between the app and the database. The slot update and `ON CONFLICT DO NOTHING` are valid on PostgreSQL as well as SQLite. Plan the move as a new Alembic environment against an empty Postgres database, then load the backup. Do not point a second Render instance at the same SQLite file.

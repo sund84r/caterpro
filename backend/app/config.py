@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     auth_superadmin_login: str = "superadmin"
     auth_superadmin_password: str = DEMO_SUPERADMIN_PASSWORD
     auth_superadmin_name: str = "superadmin"
+    # Sliding window shared by login and register, per client address.
+    auth_rate_limit: int = 30
+    auth_rate_window_seconds: int = 60
 
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_ROOT.parent / ".env"),
