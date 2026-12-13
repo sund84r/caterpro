@@ -1,0 +1,40 @@
+# CaterPro — one paid Render web service.
+# Syncing this blueprint does not deploy by itself until the service is created
+# in the Render dashboard. Disks require a paid plan. `starter` is the legacy
+# name for 0.5 CPU / 512 MB (plan id `0.5c-512mb`). Free cannot attach a disk.
+# A disk allows only one instance. Do not raise numInstances.
+
+services:
+  - type: web
+    name: caterpro
+    runtime: python
+    plan: starter
+    region: singapore
+    numInstances: 1
+    healthCheckPath: /api/health
+    buildCommand: npm ci --prefix frontend && npm run build --prefix frontend && pip install -r backend/requirements.txt
+    startCommand: uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT --workers 1
+    disk:
+      name: caterpro-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.11"
+      - key: CATERPRO_ENV
+        value: production
+      - key: DATABASE_URL
+        value: sqlite:////data/caterpro.db
+      - key: SHOP_TIMEZONE
+        value: Asia/Kolkata
+      # Leave this false so production refuses to start while superadmin or
+      # admin still uses a demo or blank password.
+      - key: ALLOW_DEFAULT_PASSWORDS
+        value: "false"
+      # Same-origin app. Set this only if another site must call the API.
+      - key: CORS_ORIGINS
+        sync: false
+      # AUTH_SUPERADMIN_PASSWORD and AUTH_ADMIN_PASSWORD are optional.
+      # They are used only when that account is missing.
+      # Set both to non-demo values before the first boot, or the process refuses to start.
+      # Production does not create the staff or demo customer logins.
