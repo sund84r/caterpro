@@ -3,42 +3,62 @@
 @tailwind utilities;
 
 :root {
-  --paper: 250 244 235;
-  --ink: 48 32 24;
-  --burgundy: 156 64 28;
-  --moss: 47 107 79;
-  --amber: 161 98 24;
-  --line: 232 214 196;
-  --card: 255 251 246;
+  --paper: 248 250 252;
+  --ink: 15 23 42;
+  --burgundy: 29 78 216;
+  --moss: 21 128 61;
+  --amber: 37 99 235;
+  --line: 226 232 240;
+  --card: 255 255 255;
   --surface: 255 255 255;
   color-scheme: light;
 }
 
+html[data-palette="green"] {
+  --paper: 247 252 249;
+  --burgundy: 21 128 61;
+  --moss: 21 128 61;
+  --amber: 22 163 74;
+  --line: 209 229 216;
+}
+
+html[data-palette="red"] {
+  --paper: 253 248 248;
+  --burgundy: 185 28 28;
+  --amber: 220 38 38;
+  --line: 242 214 214;
+}
+
 html.dark {
-  --paper: 24 18 14;
-  --ink: 247 239 230;
-  --burgundy: 156 64 28;
-  --moss: 143 201 168;
-  --amber: 224 168 92;
-  --line: 78 62 50;
-  --card: 42 32 26;
-  --surface: 54 42 34;
+  --paper: 10 15 24;
+  --ink: 241 245 249;
+  --burgundy: 96 165 250;
+  --moss: 74 222 128;
+  --amber: 147 197 253;
+  --line: 51 65 85;
+  --card: 15 23 42;
+  --surface: 15 23 42;
   color-scheme: dark;
+}
+
+html.dark[data-palette="green"] {
+  --paper: 8 18 14;
+  --burgundy: 74 222 128;
+  --line: 30 70 48;
+}
+
+html.dark[data-palette="red"] {
+  --paper: 22 10 12;
+  --burgundy: 252 165 165;
+  --line: 90 40 44;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(circle at top left, rgba(156, 64, 28, 0.1), transparent 32%),
-    rgb(var(--paper));
+  background: rgb(var(--paper));
   color: rgb(var(--ink));
-}
-
-html.dark body {
-  background:
-    radial-gradient(circle at top left, rgba(156, 64, 28, 0.35), transparent 36%),
-    rgb(var(--paper));
+  letter-spacing: -0.011em;
 }
 
 button,
@@ -55,27 +75,23 @@ textarea {
 
 @layer components {
   .ticket {
-    @apply rounded-3xl border border-line bg-card shadow-card;
+    @apply rounded-xl border border-line bg-card shadow-card;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-burgundy px-4 py-3 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:bg-ink/20;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-burgundy px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-ink/20;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-card px-4 py-2 text-sm font-medium text-ink;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink transition hover:border-burgundy/40;
   }
   .input {
-    @apply w-full rounded-2xl border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none;
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none;
   }
   .chip {
-    @apply inline-flex items-center rounded-full border border-line bg-card px-3 py-1.5 text-sm font-medium text-ink;
+    @apply inline-flex items-center rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-medium text-ink;
   }
   .chip-on {
     @apply border-burgundy bg-burgundy text-white;
   }
-}
-
-html.dark .text-burgundy {
-  color: rgb(236 186 160);
 }
 
 html.dark .btn,
@@ -84,39 +100,39 @@ html.dark .chip-on {
 }
 
 .status-pending {
-  background: #efe6da;
+  background: #e2e8f0;
 }
 .status-confirmed {
-  background: #e4eef6;
+  background: #dbeafe;
 }
 .status-preparing {
-  background: #f6ead0;
+  background: #fef3c7;
 }
 .status-dispatched {
-  background: #dceeea;
+  background: #e0e7ff;
 }
 .status-completed {
-  background: #e5f0dc;
+  background: #dcfce7;
 }
 .status-cancelled {
-  background: #f3e4df;
+  background: #fee2e2;
 }
 
 html.dark .status-pending,
 html.dark .status-cancelled {
-  background: #3a2e28;
+  background: #1e293b;
 }
 html.dark .status-confirmed {
-  background: #1e2c3a;
+  background: #172554;
 }
 html.dark .status-preparing {
   background: #3a301c;
 }
 html.dark .status-dispatched {
-  background: #1a3330;
+  background: #1e1b4b;
 }
 html.dark .status-completed {
-  background: #243324;
+  background: #14532d;
 }
 
 .mark {
@@ -129,16 +145,18 @@ html.dark .status-completed {
   border: 1.5px solid currentColor;
 }
 
-.mark-veg {
-  color: #1f7a4d;
-  border-radius: 2px;
+.mark-veg,
+.mark-vegan {
+  color: #15803d;
 }
 .mark-non_veg {
-  color: #b42318;
+  color: #b91c1c;
+}
+.mark-veg,
+.mark-non_veg {
   border-radius: 2px;
 }
 .mark-vegan {
-  color: #1f7a4d;
   border-radius: 999px;
 }
 .mark i {
@@ -146,4 +164,12 @@ html.dark .status-completed {
   width: 0.4rem;
   border-radius: 999px;
   background: currentColor;
+}
+
+.diet-veg,
+.diet-vegan {
+  box-shadow: inset 3px 0 0 #15803d, 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05);
+}
+.diet-non_veg {
+  box-shadow: inset 3px 0 0 #b91c1c, 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05);
 }

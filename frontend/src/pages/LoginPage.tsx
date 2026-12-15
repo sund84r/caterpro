@@ -9,7 +9,7 @@ import type { Role, SessionResponse } from "../types";
 import { ErrorNote, Field } from "../ui";
 
 const signInSchema = z.object({
-  phone: z.string().trim().min(1, "Enter your mobile number."),
+  username: z.string().trim().min(1, "Enter your username or mobile number."),
   password: z.string().min(1, "Enter a password.").max(80),
 });
 
@@ -27,10 +27,9 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [mode, setMode] = useState<"sign-in" | "register">("sign-in");
-  const [door, setDoor] = useState<"customer" | "admin">("customer");
   const [error, setError] = useState("");
 
-  const signIn = useForm<SignInValues>({ resolver: zodResolver(signInSchema), defaultValues: { phone: "", password: "" } });
+  const signIn = useForm<SignInValues>({ resolver: zodResolver(signInSchema), defaultValues: { username: "", password: "" } });
   const register = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: { name: "", phone: "", password: "" },
@@ -46,18 +45,12 @@ export default function LoginPage() {
   return (
     <section className="mx-auto max-w-md">
       <div className="ticket p-6 sm:p-8">
-        <h1 className="font-display text-4xl">Sign in</h1>
+        <h1 className="font-display text-4xl">{mode === "sign-in" ? "Sign in" : "Create account"}</h1>
         <p className="mt-2 text-sm leading-6 text-ink/75">
-          Customers book events. Kitchen staff and admins use the Admin door. New customers can create an account here.
+          {mode === "sign-in"
+            ? "One sign-in for everyone. Your account role opens the customer pages or the kitchen."
+            : "New customers get a booking account. Kitchen access is assigned to an account, not chosen here."}
         </p>
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <button type="button" className={`chip ${mode === "sign-in" ? "chip-on" : ""}`} onClick={() => setMode("sign-in")}>
-            Sign in
-          </button>
-          <button type="button" className={`chip ${mode === "register" ? "chip-on" : ""}`} onClick={() => setMode("register")}>
-            Create account
-          </button>
-        </div>
 
         {mode === "sign-in" ? (
           <form
@@ -67,7 +60,7 @@ export default function LoginPage() {
               try {
                 const body = await api<SessionResponse>("/api/auth/login", {
                   method: "POST",
-                  body: JSON.stringify({ ...values, role: door }),
+                  body: JSON.stringify(values),
                 });
                 saveSession({
                   token: body.token,
@@ -81,16 +74,8 @@ export default function LoginPage() {
               }
             })}
           >
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" className={`chip ${door === "customer" ? "chip-on" : ""}`} onClick={() => setDoor("customer")}>
-                Customer
-              </button>
-              <button type="button" className={`chip ${door === "admin" ? "chip-on" : ""}`} onClick={() => setDoor("admin")}>
-                Admin
-              </button>
-            </div>
-            <Field label="Mobile number" error={signIn.formState.errors.phone?.message}>
-              <input className="input" autoComplete="username" {...signIn.register("phone")} />
+            <Field label="Username or mobile number" error={signIn.formState.errors.username?.message}>
+              <input className="input" autoComplete="username" {...signIn.register("username")} />
             </Field>
             <Field label="Password" error={signIn.formState.errors.password?.message}>
               <input className="input" type="password" autoComplete="current-password" {...signIn.register("password")} />
@@ -99,6 +84,19 @@ export default function LoginPage() {
             <button className="btn w-full" type="submit" disabled={signIn.formState.isSubmitting}>
               {signIn.formState.isSubmitting ? "Signing in…" : "Sign in"}
             </button>
+            <p className="text-center text-sm text-ink/75">
+              New customer?{" "}
+              <button
+                type="button"
+                className="font-semibold text-burgundy"
+                onClick={() => {
+                  setError("");
+                  setMode("register");
+                }}
+              >
+                Create an account
+              </button>
+            </p>
           </form>
         ) : (
           <form
@@ -135,6 +133,19 @@ export default function LoginPage() {
             <button className="btn w-full" type="submit" disabled={register.formState.isSubmitting}>
               {register.formState.isSubmitting ? "Creating…" : "Create customer account"}
             </button>
+            <p className="text-center text-sm text-ink/75">
+              Already have an account?{" "}
+              <button
+                type="button"
+                className="font-semibold text-burgundy"
+                onClick={() => {
+                  setError("");
+                  setMode("sign-in");
+                }}
+              >
+                Sign in
+              </button>
+            </p>
           </form>
         )}
       </div>

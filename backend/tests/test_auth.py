@@ -41,6 +41,33 @@ def test_register_login_me_and_logout(client):
     assert again.status_code == 200, again.text
 
 
+def test_bcrypt_admin_username_signs_in_without_a_role(client):
+    import bcrypt
+    from app.models import Account
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        db.add(
+            Account(
+                name="admin",
+                phone="admin",
+                role="admin",
+                password_hash=bcrypt.hashpw(b"qwerty12345", bcrypt.gensalt()).decode(),
+                created_at=FROZEN,
+            )
+        )
+        db.commit()
+
+    signed_in = client.post("/api/auth/login", json={"username": "admin", "password": "qwerty12345"})
+    assert signed_in.status_code == 200, signed_in.text
+    assert signed_in.json()["account"]["role"] == "admin"
+    assert signed_in.json()["account"]["phone"] == "admin"
+    headers = {"Authorization": f"Bearer {signed_in.json()['token']}"}
+    assert client.get("/api/staff/bookings", headers=headers).status_code == 200
+    wrong = client.post("/api/auth/login", json={"username": "admin", "password": "nope"})
+    assert wrong.status_code == 401
+
+
 def test_duplicate_register_and_bad_password(client):
     payload = {"name": "Asha", "phone": "9876543210", "password": "event-guest"}
     assert client.post("/api/auth/register", json=payload).status_code == 200
@@ -65,10 +92,13 @@ def test_demo_doors_and_role_guards(client):
     superadmin = _login(client, settings.auth_superadmin_login, DEMO_SUPERADMIN_PASSWORD, "superadmin")
     assert superadmin.status_code == 200, superadmin.text
 
-    refused = _login(client, settings.auth_superadmin_login, DEMO_SUPERADMIN_PASSWORD, "admin")
-    assert refused.status_code == 401
-    customer_door = _login(client, settings.auth_admin_phone, DEMO_ADMIN_PASSWORD, "customer")
-    assert customer_door.status_code == 401
+    # The client does not pick a role. A posed door still returns the stored role.
+    posed_superadmin = _login(client, settings.auth_superadmin_login, DEMO_SUPERADMIN_PASSWORD, "admin")
+    assert posed_superadmin.status_code == 200, posed_superadmin.text
+    assert posed_superadmin.json()["account"]["role"] == "superadmin"
+    posed_admin = _login(client, settings.auth_admin_phone, DEMO_ADMIN_PASSWORD, "customer")
+    assert posed_admin.status_code == 200, posed_admin.text
+    assert posed_admin.json()["account"]["role"] == "admin"
 
     customer_headers = {"Authorization": f"Bearer {customer.json()['token']}"}
     staff_headers = {"Authorization": f"Bearer {staff.json()['token']}"}

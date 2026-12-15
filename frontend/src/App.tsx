@@ -30,13 +30,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line/80 bg-card/80 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-line bg-card/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3">
           <Link to={session && session.role !== "customer" ? "/staff" : "/"} className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-burgundy text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-burgundy text-white">
               <UtensilsCrossed className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span className="font-display text-xl leading-none">CaterPro</span>
+            <span className="font-display text-lg font-semibold leading-none tracking-tight">CaterPro</span>
           </Link>
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <NavLink to="/catalog" className={({ isActive }) => navClass(isActive)}>

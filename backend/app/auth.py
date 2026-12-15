@@ -4,6 +4,8 @@ import hashlib
 import secrets
 from datetime import timedelta
 
+import bcrypt
+
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
@@ -43,6 +45,11 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, stored: str) -> bool:
+    if stored.startswith(("$2a$", "$2b$", "$2y$")):
+        try:
+            return bcrypt.checkpw(password.encode(), stored.encode())
+        except (ValueError, TypeError):
+            return False
     try:
         scheme, n_text, r_text, p_text, salt, digest = stored.split("$")
         if scheme != "scrypt":
@@ -130,20 +137,22 @@ def require_kitchen(account: Account = Depends(get_current_account)) -> Account:
     return account
 
 
-def _find_account(db: Session, phone: str, role: str) -> Account | None:
-    if role == "superadmin":
-        key = phone.strip().lower()
-    else:
-        key = normalize_phone(phone)
+def login_key(value: str) -> str:
+    """Phone numbers stay 10 digits. Usernames are stored lowercased."""
+    text = value.strip()
+    compact = "".join(ch for ch in text if ch not in " ()-")
+    if compact.startswith("+"):
+        compact = compact[1:]
+    if compact.isdigit():
+        return normalize_phone(text)
+    return text.lower()
+
+
+def _find_account(db: Session, identifier: str) -> Account | None:
+    key = login_key(identifier)
+    if not key:
+        return None
     return db.scalar(select(Account).where(Account.phone == key))
-
-
-def _door_allowed(account: Account, role: str) -> bool:
-    if account.role == "superadmin":
-        return role == "superadmin"
-    if role == "admin" and account.role == "staff":
-        return True
-    return account.role == role
 
 
 def register_customer(db: Session, payload: RegisterIn, clock: Clock) -> SessionOut:
@@ -165,17 +174,11 @@ def register_customer(db: Session, payload: RegisterIn, clock: Clock) -> Session
 
 def login_account(db: Session, payload: LoginIn, clock: Clock) -> SessionOut:
     try:
-        account = _find_account(db, payload.phone, payload.role)
+        account = _find_account(db, payload.identifier) if payload.identifier else None
     except BookingError:
         account = None
     if account is None or not verify_password(payload.password, account.password_hash):
-        raise AuthError("The mobile number or password is not right.", 401)
-    if not _door_allowed(account, payload.role):
-        if account.role == "superadmin":
-            raise AuthError("That sign-in is not available here.", 401)
-        if account.role == "customer":
-            raise AuthError("Use the customer sign-in for this account.", 401)
-        raise AuthError("Use the admin sign-in for this account.", 401)
+        raise AuthError("The username or password is not right.", 401)
     return issue_session(db, account, clock)
 
 

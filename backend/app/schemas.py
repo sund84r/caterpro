@@ -26,9 +26,15 @@ class RegisterIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    phone: str
+    """One sign-in. The account row decides the role."""
+
+    phone: str = ""
+    username: str = ""
     password: str = Field(min_length=1, max_length=80)
-    role: Role
+
+    @property
+    def identifier(self) -> str:
+        return (self.username or self.phone).strip()
 
 
 class AccountOut(BaseModel):

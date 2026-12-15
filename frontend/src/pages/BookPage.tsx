@@ -278,11 +278,11 @@ export default function BookPage() {
           {quoteLines.length === 0 ? <p className="text-sm text-ink/70">Add a dish to see the quote.</p> : null}
           <ul className="space-y-2 text-sm">
             {quoteLines.map((line) => (
-              <li key={line.item.id} className="flex justify-between gap-3">
-                <span>
-                  {line.item.name} × {line.quantity}
+              <li key={line.item.id} className="flex flex-col gap-0.5">
+                <span className="font-medium">{line.item.name}</span>
+                <span className="text-ink/70">
+                  {rupees(line.item.price)} × {line.quantity} = {rupees(line.item.price * line.quantity)}
                 </span>
-                <span>{rupees(line.item.price * line.quantity)}</span>
               </li>
             ))}
           </ul>

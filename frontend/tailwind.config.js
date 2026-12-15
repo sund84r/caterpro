@@ -14,11 +14,11 @@ export default {
         surface: "rgb(var(--surface) / <alpha-value>)",
       },
       fontFamily: {
-        display: ["Fraunces", "Georgia", "serif"],
-        sans: ["Outfit", "Segoe UI", "sans-serif"],
+        display: ["Plus Jakarta Sans", "Inter", "Segoe UI", "sans-serif"],
+        sans: ["Inter", "Segoe UI", "sans-serif"],
       },
       boxShadow: {
-        card: "0 16px 40px rgba(48, 32, 24, 0.08)",
+        card: "0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05)",
       },
     },
   },

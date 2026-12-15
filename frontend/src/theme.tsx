@@ -40,7 +40,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-3 text-xs font-semibold text-ink"
+      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-card px-3 text-xs font-semibold text-ink"
       aria-pressed={dark}
       aria-label={dark ? "Turn off dark mode" : "Turn on dark mode"}
       onClick={() => applyDark(!dark)}

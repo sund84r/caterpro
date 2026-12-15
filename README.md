@@ -51,7 +51,16 @@ On Windows, use `.\.venv\Scripts\pip` and `.\.venv\Scripts\uvicorn` in place of 
 
 The Vite dev server proxies `/api` to `http://127.0.0.1:8000`. A production build is served by the same Uvicorn process from `frontend/dist`.
 
-Shop sign-in phones and passwords for this machine live in `.env.example` (`AUTH_ADMIN_*`, `AUTH_STAFF_*`, `AUTH_CUSTOMER_*`, `AUTH_SUPERADMIN_*`). Copy that file to `.env` only when you want different values. Customers create their own account on the sign-in page. Kitchen staff use the Admin door. The superadmin login id is `superadmin` and is accepted only when the login request sends `role=superadmin`.
+Sign in with a username or a mobile number. The account's role opens the customer pages or the kitchen. Customers create their own account from the sign-in page.
+
+```bash
+cd backend
+.\.venv\Scripts\python.exe create_admin.py
+```
+
+That writes username `admin`, role `admin`, and a bcrypt hash of `qwerty12345`.
+
+Shop sign-in phones and passwords for this machine live in `.env.example` (`AUTH_ADMIN_*`, `AUTH_STAFF_*`, `AUTH_CUSTOMER_*`, `AUTH_SUPERADMIN_*`). Copy that file to `.env` only when you want different values. The superadmin login id is `superadmin`.
 
 Local demo passwords:
 

@@ -45,7 +45,7 @@ Page components load with `React.lazy` and `Suspense`. The dev server listens on
 - `httpx` 0.28.1
 - `pytest` 8.3.5
 
-Password hashing uses the standard library (`hashlib.scrypt`). There is no extra auth package.
+Password hashing uses `hashlib.scrypt` for accounts the app creates. `bcrypt` 5.1.0 hashes the admin user from `create_admin.py`. Login checks either hash.
 
 ### Database
 
@@ -87,7 +87,7 @@ Password hashing uses the standard library (`hashlib.scrypt`). There is no extra
 
 The menu is categories and dishes. A booking reads that catalog and stores a copy of each chosen dish, unit, and price on the booking line. Meal slots are Breakfast, Lunch, High Tea, and Dinner. Capacity is a count of events for that slot on that date. Cancelled bookings do not consume a seat.
 
-Sign-in uses `accounts` and `auth_sessions`. The React app keeps the bearer token in `localStorage` under `caterpro.session` and sends it on each API call. `/login` offers Customer and Admin, plus Create customer account. The Admin door accepts admin and staff. It does not accept superadmin. `POST /api/auth/login` with `role=customer` or `role=admin` refuses the superadmin account. Superadmin signs in only when the request sends `role=superadmin`.
+Sign-in uses `accounts` and `auth_sessions`. The React app keeps the bearer token in `localStorage` under `caterpro.session` and sends it on each API call. `/login` is one form: username or mobile number, and password. `POST /api/auth/login` does not take a role. The account row's role is what later routes check. Customers can still open a create-account form from that page. `backend/create_admin.py` writes username `admin` with a bcrypt password hash.
 
 Customer booking and the customer's own list require a customer session. Kitchen routes require staff, admin, or superadmin. The public menu, slots, meta, and health do not.
 

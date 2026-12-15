@@ -22,7 +22,7 @@ Login and register share a sliding window (`AUTH_RATE_LIMIT` attempts per `AUTH_
 
 Every response sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a content security policy that allows the built pages and `/docs`.
 
-Roles are `customer`, `staff`, `admin`, and `superadmin`. Registration creates a customer. The Admin sign-in door accepts staff and admin so the kitchen can use one form. Superadmin is refused on the customer and admin doors.
+Roles are `customer`, `staff`, `admin`, and `superadmin`. Registration creates a customer. There is one sign-in form. The stored account role is what the API checks. The client does not choose a door. `backend/create_admin.py` stores the local admin password with bcrypt. Other passwords stay scrypt. `verify_password` accepts both.
 
 ## 5. Production does not ship the demo kitchen customer
 

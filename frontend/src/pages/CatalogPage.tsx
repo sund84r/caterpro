@@ -1,10 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { DIETARY_LABEL, api, unitPrice } from "../api";
+import { applyMenuPalette, paletteForBrowse } from "../palette";
 import type { Category, Dietary, MenuItem } from "../types";
 import { DietaryMark } from "../ui";
+
+function readDietary(value: string | null): "" | Dietary {
+  if (value === "veg" || value === "non_veg" || value === "vegan") return value;
+  return "";
+}
 
 const FILTERS: { id: "" | Dietary; label: string }[] = [
   { id: "", label: "All" },
@@ -14,10 +20,18 @@ const FILTERS: { id: "" | Dietary; label: string }[] = [
 ];
 
 export default function CatalogPage() {
+  const [params, setParams] = useSearchParams();
+  const dietary = readDietary(params.get("dietary"));
   const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [dietary, setDietary] = useState<"" | Dietary>("");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
+
+  function chooseDietary(next: "" | Dietary) {
+    const nextParams = new URLSearchParams(params);
+    if (next) nextParams.set("dietary", next);
+    else nextParams.delete("dietary");
+    setParams(nextParams, { replace: true });
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQ(search.trim()), 200);
@@ -40,11 +54,18 @@ export default function CatalogPage() {
     },
   });
 
+  useEffect(() => {
+    applyMenuPalette(paletteForBrowse(dietary, items.data));
+  }, [dietary, items.data]);
+
+  useEffect(() => () => applyMenuPalette("blue"), []);
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-4xl">Menu</h1>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-burgundy">Menu</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Dishes for the event</h1>
           <p className="mt-1 text-sm text-ink/70">Prices are per plate, tray, or piece. Minimums are for one event.</p>
         </div>
         <Link to="/book" className="btn">
@@ -69,7 +90,7 @@ export default function CatalogPage() {
               key={filter.label}
               type="button"
               className={`chip ${dietary === filter.id ? "chip-on" : ""}`}
-              onClick={() => setDietary(filter.id)}
+              onClick={() => chooseDietary(filter.id)}
             >
               {filter.label}
             </button>
@@ -98,19 +119,19 @@ export default function CatalogPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {(items.data ?? []).map((item) => (
-          <article key={item.id} className="ticket flex flex-col p-4">
+          <article key={item.id} className={`ticket diet-${item.dietary} flex flex-col p-4`}>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs uppercase tracking-wide text-ink/55">{item.category_name}</p>
-                <h2 className="mt-1 flex items-center gap-2 font-display text-2xl">
+                <p className="text-xs font-medium uppercase tracking-wide text-ink/50">{item.category_name}</p>
+                <h2 className="mt-1 flex items-center gap-2 font-display text-lg font-semibold">
                   <DietaryMark dietary={item.dietary} />
                   {item.name}
                 </h2>
               </div>
               {item.photo_url ? (
-                <img src={item.photo_url} alt="" className="h-16 w-16 rounded-2xl object-cover" />
+                <img src={item.photo_url} alt="" className="h-14 w-14 rounded-lg object-cover" />
               ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-burgundy/10 font-display text-xl text-burgundy">
+                <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-burgundy/10 font-display text-lg font-semibold text-burgundy">
                   {item.name.slice(0, 1)}
                 </div>
               )}

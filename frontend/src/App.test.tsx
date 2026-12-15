@@ -35,7 +35,8 @@ describe("App routes", () => {
   it("sends a signed-out kitchen visit to sign in", async () => {
     renderAt("/staff");
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Customer" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Admin" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Username or mobile number")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Customer" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Admin" })).not.toBeInTheDocument();
   });
 });
