@@ -114,21 +114,55 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
           {messages.length === 0 ? <p className="text-sm text-ink/70">Ask for a menu, or use a chip above.</p> : null}
           {messages.map((message, index) => (
             <article key={`${message.role}-${index}`} className={message.role === "user" ? "text-sm font-medium" : "ticket space-y-2 p-3 text-sm"}>
-              <p className="whitespace-pre-wrap leading-6">{message.text}</p>
-              {message.suggestions.map((item) => (
-                <div key={item.id} className="flex items-start justify-between gap-2 border-t border-line pt-2">
-                  <div>
-                    <p className="font-medium">{item.name}</p>
-                    <p className="text-xs text-ink/60">
-                      {item.category} · {rupees(item.price)} / {item.unit}
+              {message.text.split("\n").map((line, lineIndex) => {
+                const item = message.suggestions.find((row) => line.startsWith(row.name));
+                const selected = item ? (quantities[item.id] ?? 0) > 0 : false;
+                if (!item) {
+                  return (
+                    <p key={lineIndex} className="whitespace-pre-wrap leading-6">
+                      {line}
                     </p>
-                    <p className="text-xs text-ink/70">{item.reason}</p>
-                  </div>
-                  <button type="button" className="btn shrink-0 px-3 py-1.5" onClick={() => onAdd(item.id)}>
-                    + Add
+                  );
+                }
+                return (
+                  <button
+                    key={lineIndex}
+                    type="button"
+                    className={`block w-full rounded-md px-2 py-1 text-left leading-6 ${selected ? "bg-burgundy/10 font-semibold text-burgundy" : "hover:bg-ink/5"}`}
+                    aria-pressed={selected}
+                    onClick={() => onAdd(item.id)}
+                  >
+                    {selected ? `Selected · ${line}` : line}
                   </button>
-                </div>
-              ))}
+                );
+              })}
+              {message.suggestions.map((item) => {
+                const quantity = quantities[item.id] ?? 0;
+                const selected = quantity > 0;
+                return (
+                  <div
+                    key={item.id}
+                    className={`flex items-start justify-between gap-2 border-t pt-2 ${selected ? "rounded-lg border-burgundy bg-burgundy/10 px-2 pb-2" : "border-line"}`}
+                  >
+                    <div>
+                      <p className="font-medium">{item.name}</p>
+                      <p className="text-xs text-ink/60">
+                        {item.category} · {rupees(item.price)} / {item.unit}
+                      </p>
+                      <p className="text-xs text-ink/70">{item.reason}</p>
+                      {selected ? <p className="mt-1 text-xs font-semibold text-burgundy">Selected · {quantity}</p> : null}
+                    </div>
+                    <button
+                      type="button"
+                      className={`shrink-0 px-3 py-1.5 ${selected ? "btn-ghost" : "btn"}`}
+                      aria-pressed={selected}
+                      onClick={() => onAdd(item.id)}
+                    >
+                      {selected ? "Added" : "+ Add"}
+                    </button>
+                  </div>
+                );
+              })}
               {message.followUp ? <p className="text-xs text-ink/70">{message.followUp}</p> : null}
             </article>
           ))}
