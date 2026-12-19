@@ -58,11 +58,7 @@ export function AssistantButton() {
         guestCount={guestCount}
         budgetTotal={budgetTotal}
         bookings={bookings.data ?? []}
-        onAdd={(id) => {
-          const item = menu.data?.find((dish) => dish.id === id);
-          if (!item) return;
-          setOrderQuantity(id, quantities[id] ? quantities[id] + 1 : item.min_quantity);
-        }}
+        onChange={(id, quantity) => setOrderQuantity(id, quantity)}
       />
     </>
   );

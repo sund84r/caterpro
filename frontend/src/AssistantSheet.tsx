@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
-import { useState } from "react";
+import { Minus, Plus, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { api, rupees } from "./api";
 import { repeatedNames, trendingNames } from "./menuCache";
 import { planMenu, type PlanDish } from "./planner";
@@ -28,29 +28,49 @@ type AssistantSheetProps = {
   guestCount: number;
   budgetTotal: number | null;
   bookings: Booking[];
-  onAdd: (id: number) => void;
+  onChange: (id: number, quantity: number) => void;
 };
 
-export function AssistantSheet({ open, onClose, menu, quantities, guestCount, budgetTotal, bookings, onAdd }: AssistantSheetProps) {
+export function AssistantSheet({ open, onClose, menu, quantities, guestCount, budgetTotal, bookings, onChange }: AssistantSheetProps) {
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [sending, setSending] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const node = listRef.current;
+    if (!node) return;
+    node.scrollTop = node.scrollHeight;
+  }, [open, messages, sending]);
 
   if (!open) return null;
+
+  function step(id: number, direction: 1 | -1) {
+    const item = menu.find((dish) => dish.id === id);
+    const minimum = item?.min_quantity ?? 1;
+    const current = quantities[id] ?? 0;
+    const next = direction > 0 ? (current === 0 ? minimum : current + 1) : current <= minimum ? 0 : current - 1;
+    onChange(id, next);
+  }
 
   const selectedIds = Object.entries(quantities)
     .filter((entry) => entry[1] > 0)
     .map(([id]) => Number(id));
 
-  async function ask(message: string) {
-    const text = message.trim();
-    if (!text) return;
+  async function ask(message?: string) {
+    const text = (message ?? inputRef.current?.value ?? draft).trim();
+    if (!text || sending) return;
     const local = planMenu({ message: text, menu, selectedIds, guestCount, budgetTotal, bookings });
     setMessages((current) => [
       ...current,
       { role: "user", text, suggestions: [] },
-      { role: "assistant", text: local.reply, suggestions: local.suggestions, followUp: local.followUp },
+      { role: "assistant", text: local.reply || "I could not build a menu from that.", suggestions: local.suggestions, followUp: local.followUp },
     ]);
     setDraft("");
+    if (inputRef.current) inputRef.current.value = "";
+    setSending(true);
     try {
       const remote = await api<AssistantResponse>("/api/assistant/chat", {
         method: "POST",
@@ -85,15 +105,25 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
           return next;
         });
       }
-    } catch {
-      /* The local plan stays on screen when the assistant API is offline. */
+    } catch (error) {
+      const note = error instanceof Error && error.message ? error.message : "The assistant could not answer just now.";
+      setMessages((current) => {
+        const next = [...current];
+        const last = next[next.length - 1];
+        if (last?.role === "assistant" && !last.text.trim()) {
+          next[next.length - 1] = { ...last, text: note };
+        }
+        return next;
+      });
+    } finally {
+      setSending(false);
     }
   }
 
   return (
     <div className="fixed inset-0 z-30 flex items-end justify-center sm:items-stretch sm:justify-end">
       <button type="button" className="absolute inset-0 bg-ink/40" aria-label="Close assistant" onClick={onClose} />
-      <section className="relative flex max-h-[85vh] w-full flex-col bg-card shadow-card sm:h-full sm:max-h-none sm:w-[24rem] sm:border-l sm:border-line">
+      <section className="relative z-10 flex max-h-[85vh] w-full flex-col bg-card shadow-card sm:h-full sm:max-h-none sm:w-[24rem] sm:border-l sm:border-line">
         <header className="flex items-center justify-between border-b border-line px-4 py-3">
           <div>
             <p className="font-display text-lg font-semibold">Menu assistant</p>
@@ -110,7 +140,7 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
             </button>
           ))}
         </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-3">
+        <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-3">
           {messages.length === 0 ? <p className="text-sm text-ink/70">Ask for a menu, or use a chip above.</p> : null}
           {messages.map((message, index) => (
             <article key={`${message.role}-${index}`} className={message.role === "user" ? "text-sm font-medium" : "ticket space-y-2 p-3 text-sm"}>
@@ -125,15 +155,9 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
                   );
                 }
                 return (
-                  <button
-                    key={lineIndex}
-                    type="button"
-                    className={`block w-full rounded-md px-2 py-1 text-left leading-6 ${selected ? "bg-burgundy/10 font-semibold text-burgundy" : "hover:bg-ink/5"}`}
-                    aria-pressed={selected}
-                    onClick={() => onAdd(item.id)}
-                  >
-                    {selected ? `Selected · ${line}` : line}
-                  </button>
+                  <p key={lineIndex} className={`rounded-md px-2 py-1 leading-6 ${selected ? "bg-burgundy/10 font-semibold text-burgundy" : ""}`}>
+                    {line}
+                  </p>
                 );
               })}
               {message.suggestions.map((item) => {
@@ -150,16 +174,18 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
                         {item.category} · {rupees(item.price)} / {item.unit}
                       </p>
                       <p className="text-xs text-ink/70">{item.reason}</p>
-                      {selected ? <p className="mt-1 text-xs font-semibold text-burgundy">Selected · {quantity}</p> : null}
                     </div>
-                    <button
-                      type="button"
-                      className={`shrink-0 px-3 py-1.5 ${selected ? "btn-ghost" : "btn"}`}
-                      aria-pressed={selected}
-                      onClick={() => onAdd(item.id)}
-                    >
-                      {selected ? "Added" : "+ Add"}
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button type="button" className="btn-ghost px-2 py-2" aria-label={`Decrease ${item.name}`} onClick={() => step(item.id, -1)}>
+                        <Minus className="h-4 w-4" />
+                      </button>
+                      <span className="w-8 text-center text-sm font-semibold tabular-nums" aria-live="polite">
+                        {quantity}
+                      </span>
+                      <button type="button" className="btn-ghost px-2 py-2" aria-label={`Increase ${item.name}`} onClick={() => step(item.id, 1)}>
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -167,10 +193,11 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
             </article>
           ))}
         </div>
-        <div className="flex gap-2 border-t border-line p-3">
+        <div className="flex shrink-0 gap-2 border-t border-line p-3">
           <label className="min-w-0 flex-1">
             <span className="sr-only">Message the assistant</span>
             <input
+              ref={inputRef}
               className="input"
               value={draft}
               placeholder="Veg menu for 40, under ₹15,000"
@@ -178,13 +205,19 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
-                  void ask(draft);
+                  void ask();
                 }
               }}
             />
           </label>
-          <button className="btn" type="button" onClick={() => void ask(draft)}>
-            Send
+          <button
+            className="btn shrink-0"
+            type="button"
+            disabled={sending}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => void ask()}
+          >
+            {sending ? "Sending…" : "Send"}
           </button>
         </div>
       </section>
