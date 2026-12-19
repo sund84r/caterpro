@@ -36,10 +36,16 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sending, setSending] = useState(false);
+  const [addedHere, setAddedHere] = useState(false);
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const hasSelection = Object.values(quantities).some((quantity) => quantity > 0);
+  const showBookMenu = addedHere && hasSelection;
+
+  useEffect(() => {
+    if (!open) setAddedHere(false);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,6 +70,7 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
     const minimum = item?.min_quantity ?? 1;
     const current = quantities[id] ?? 0;
     const next = direction > 0 ? (current === 0 ? minimum : current + 1) : current <= minimum ? 0 : current - 1;
+    if (direction > 0) setAddedHere(true);
     onChange(id, next);
   }
 
@@ -222,21 +229,18 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
               }}
             />
           </label>
-          {hasSelection ? (
-            <button className="btn shrink-0" type="button" onPointerDown={(event) => event.preventDefault()} onClick={goToBook}>
-              Book menu
-            </button>
-          ) : (
-            <button
-              className="btn shrink-0"
-              type="button"
-              disabled={sending}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => void ask()}
-            >
-              {sending ? "Sending…" : "Send"}
-            </button>
-          )}
+          <button
+            className="btn shrink-0"
+            type="button"
+            disabled={!showBookMenu && sending}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => {
+              if (showBookMenu) goToBook();
+              else void ask();
+            }}
+          >
+            {showBookMenu ? "Book menu" : sending ? "Sending…" : "Send"}
+          </button>
         </div>
       </section>
     </div>
