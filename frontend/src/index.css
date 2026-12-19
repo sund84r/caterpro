@@ -173,3 +173,57 @@ html.dark .status-completed {
 .diet-non_veg {
   box-shadow: inset 3px 0 0 #b91c1c, 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05);
 }
+
+.diet-pick {
+  display: block;
+  border-radius: 0.75rem;
+  border: 1px solid transparent;
+  padding: 1.25rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05);
+}
+
+.diet-pick-veg {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+.diet-pick-veg .diet-pick-kicker {
+  color: #166534;
+}
+.diet-pick-veg .diet-pick-copy {
+  color: rgb(5 46 22 / 0.8);
+}
+
+.diet-pick-nonveg {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+.diet-pick-nonveg .diet-pick-kicker {
+  color: #991b1b;
+}
+.diet-pick-nonveg .diet-pick-copy {
+  color: rgb(69 10 10 / 0.8);
+}
+
+html.dark .diet-pick {
+  box-shadow: none;
+}
+html.dark .diet-pick-veg {
+  border-color: #1e4630;
+  background: #10281c;
+}
+html.dark .diet-pick-veg .diet-pick-kicker {
+  color: #86efac;
+}
+html.dark .diet-pick-veg .diet-pick-copy {
+  color: rgb(209 250 229 / 0.86);
+}
+html.dark .diet-pick-nonveg {
+  border-color: #5a282c;
+  background: #2a1416;
+}
+html.dark .diet-pick-nonveg .diet-pick-kicker {
+  color: #fca5a5;
+}
+html.dark .diet-pick-nonveg .diet-pick-copy {
+  color: rgb(254 226 226 / 0.86);
+}

@@ -50,13 +50,13 @@ export default function HomePage() {
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-          <Link to="/catalog?dietary=veg" className="block rounded-xl border border-green-200 bg-green-50 p-5 shadow-card">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-green-800">Vegetarian</p>
-            <p className="mt-2 text-sm leading-6 text-green-950/80">Veg and vegan dishes, from starters to live counters.</p>
+          <Link to="/catalog?dietary=veg" className="diet-pick diet-pick-veg">
+            <p className="diet-pick-kicker text-xs font-semibold uppercase tracking-[0.14em]">Vegetarian</p>
+            <p className="diet-pick-copy mt-2 text-sm leading-6">Veg and vegan dishes, from starters to live counters.</p>
           </Link>
-          <Link to="/catalog?dietary=non_veg" className="block rounded-xl border border-red-200 bg-red-50 p-5 shadow-card">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-red-800">Non-vegetarian</p>
-            <p className="mt-2 text-sm leading-6 text-red-950/80">Chicken, grill, and the rest of the non-veg card.</p>
+          <Link to="/catalog?dietary=non_veg" className="diet-pick diet-pick-nonveg">
+            <p className="diet-pick-kicker text-xs font-semibold uppercase tracking-[0.14em]">Non-vegetarian</p>
+            <p className="diet-pick-copy mt-2 text-sm leading-6">Chicken, grill, and the rest of the non-veg card.</p>
           </Link>
         </div>
       </section>
