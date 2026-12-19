@@ -1,0 +1,304 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --paper: 248 250 252;
+  --ink: 15 23 42;
+  --burgundy: 29 78 216;
+  --moss: 21 128 61;
+  --amber: 37 99 235;
+  --line: 226 232 240;
+  --card: 255 255 255;
+  --surface: 255 255 255;
+  color-scheme: light;
+}
+
+html[data-palette="green"] {
+  --paper: 247 252 249;
+  --burgundy: 21 128 61;
+  --moss: 21 128 61;
+  --amber: 22 163 74;
+  --line: 209 229 216;
+}
+
+html[data-palette="red"] {
+  --paper: 253 248 248;
+  --burgundy: 185 28 28;
+  --amber: 220 38 38;
+  --line: 242 214 214;
+}
+
+html.dark {
+  --paper: 10 15 24;
+  --ink: 241 245 249;
+  --burgundy: 96 165 250;
+  --moss: 74 222 128;
+  --amber: 147 197 253;
+  --line: 51 65 85;
+  --card: 15 23 42;
+  --surface: 15 23 42;
+  color-scheme: dark;
+}
+
+html.dark[data-palette="green"] {
+  --paper: 8 18 14;
+  --burgundy: 74 222 128;
+  --line: 30 70 48;
+}
+
+html.dark[data-palette="red"] {
+  --paper: 22 10 12;
+  --burgundy: 252 165 165;
+  --line: 90 40 44;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: rgb(var(--paper));
+  color: rgb(var(--ink));
+  letter-spacing: -0.011em;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--burgundy));
+  outline-offset: 2px;
+}
+
+@layer components {
+  .ticket {
+    @apply rounded-xl border border-line bg-card shadow-card;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-burgundy px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-ink/20;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink transition hover:border-burgundy/40;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none;
+  }
+  .chip {
+    @apply inline-flex items-center rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-medium text-ink;
+  }
+  .chip-on {
+    @apply border-burgundy bg-burgundy text-white;
+  }
+}
+
+html.dark .btn,
+html.dark .chip-on {
+  color: white;
+}
+
+.status-pending {
+  background: #e2e8f0;
+}
+.status-confirmed {
+  background: #dbeafe;
+}
+.status-preparing {
+  background: #fef3c7;
+}
+.status-dispatched {
+  background: #e0e7ff;
+}
+.status-completed {
+  background: #dcfce7;
+}
+.status-cancelled {
+  background: #fee2e2;
+}
+
+html.dark .status-pending,
+html.dark .status-cancelled {
+  background: #1e293b;
+}
+html.dark .status-confirmed {
+  background: #172554;
+}
+html.dark .status-preparing {
+  background: #3a301c;
+}
+html.dark .status-dispatched {
+  background: #1e1b4b;
+}
+html.dark .status-completed {
+  background: #14532d;
+}
+
+.mark {
+  display: inline-flex;
+  height: 0.9rem;
+  width: 0.9rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid currentColor;
+}
+
+.mark-veg,
+.mark-vegan {
+  color: #15803d;
+}
+.mark-non_veg {
+  color: #b91c1c;
+}
+.mark-veg,
+.mark-non_veg {
+  border-radius: 2px;
+}
+.mark-vegan {
+  border-radius: 999px;
+}
+.mark i {
+  height: 0.4rem;
+  width: 0.4rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.diet-veg,
+.diet-vegan {
+  box-shadow: inset 3px 0 0 #15803d, 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05);
+}
+.diet-non_veg {
+  box-shadow: inset 3px 0 0 #b91c1c, 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05);
+}
+
+.diet-pick {
+  display: block;
+  border-radius: 0.75rem;
+  border: 1px solid transparent;
+  padding: 1.25rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05);
+}
+
+.diet-pick-veg {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+.diet-pick-veg .diet-pick-kicker {
+  color: #166534;
+}
+.diet-pick-veg .diet-pick-copy {
+  color: rgb(5 46 22 / 0.8);
+}
+
+.diet-pick-nonveg {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+.diet-pick-nonveg .diet-pick-kicker {
+  color: #991b1b;
+}
+.diet-pick-nonveg .diet-pick-copy {
+  color: rgb(69 10 10 / 0.8);
+}
+
+html.dark .diet-pick {
+  box-shadow: none;
+}
+html.dark .diet-pick-veg {
+  border-color: #1e4630;
+  background: #10281c;
+}
+html.dark .diet-pick-veg .diet-pick-kicker {
+  color: #86efac;
+}
+html.dark .diet-pick-veg .diet-pick-copy {
+  color: rgb(209 250 229 / 0.86);
+}
+html.dark .diet-pick-nonveg {
+  border-color: #5a282c;
+  background: #2a1416;
+}
+html.dark .diet-pick-nonveg .diet-pick-kicker {
+  color: #fca5a5;
+}
+html.dark .diet-pick-nonveg .diet-pick-copy {
+  color: rgb(254 226 226 / 0.86);
+}
+
+.soup-stage {
+  position: relative;
+  width: 5.5rem;
+  height: 5.5rem;
+  color: rgb(var(--ink));
+}
+
+.soup-pot {
+  width: 100%;
+  height: 100%;
+}
+
+.soup-bubble {
+  position: absolute;
+  bottom: 2.4rem;
+  left: 50%;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: rgb(var(--burgundy));
+  animation: soup-rise 1.6s ease-in infinite;
+  will-change: transform, opacity;
+}
+
+.soup-bubble-a {
+  margin-left: -0.85rem;
+}
+
+.soup-bubble-b {
+  margin-left: -0.2rem;
+  animation-delay: 0.35s;
+}
+
+.soup-bubble-c {
+  margin-left: 0.4rem;
+  animation-delay: 0.7s;
+}
+
+@keyframes soup-rise {
+  0% {
+    transform: translateY(8px) scale(0.5);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-28px) scale(1);
+    opacity: 0;
+  }
+}
+
+.skeleton {
+  border-radius: 0.75rem;
+  background: rgb(var(--line));
+  animation: skeleton-fade 1.2s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@keyframes skeleton-fade {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.menu-card,
+.dish-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 7.5rem;
+}
