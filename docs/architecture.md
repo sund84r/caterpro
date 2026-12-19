@@ -108,7 +108,8 @@ Customer booking and the customer's own list require a customer session. Kitchen
 | Security headers | `backend/app/security.py` |
 | Production password gate and CORS | `backend/app/hosting.py` |
 | Built frontend | `backend/app/spa.py` |
-| Routers | `backend/app/routers/health.py`, `auth.py`, `catalog.py`, `bookings.py` |
+| Routers | `backend/app/routers/health.py`, `auth.py`, `catalog.py`, `bookings.py`, `assistant.py` |
+| Menu assistant | `backend/app/assistant.py`. Customer session. Optional `XAI_API_KEY`. |
 | App wiring, lifespan, middleware, router registration, SPA mount | `backend/app/main.py` |
 
 Routes commit their own session. `get_db` rolls the session back when a domain error escapes.

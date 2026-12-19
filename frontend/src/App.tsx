@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from
 import { LogOut, UtensilsCrossed } from "lucide-react";
 import { api } from "./api";
 import { clearSession, readSession, useSession } from "./session";
+import { LoadingScreen } from "./LoadingScreen";
 import { ThemeToggle } from "./theme";
 
 const HomePage = lazy(() => import("./pages/HomePage"));
@@ -96,7 +97,7 @@ export default function App() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">
-        <Suspense fallback={<p className="py-8 text-sm text-ink/70">Loading…</p>}>
+        <Suspense fallback={<LoadingScreen />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/catalog" element={<CatalogPage />} />

@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { DIETARY_LABEL, api, unitPrice } from "../api";
+import { readCache, writeCache } from "../menuCache";
 import { applyMenuPalette, paletteForBrowse } from "../palette";
+import { filterDishes } from "../quote";
 import type { Category, Dietary, MenuItem } from "../types";
 import { DietaryMark } from "../ui";
 
@@ -19,12 +21,46 @@ const FILTERS: { id: "" | Dietary; label: string }[] = [
   { id: "vegan", label: "Vegan" },
 ];
 
+const PAGE = 9;
+
+const MenuCard = memo(function MenuCard({ item }: { item: MenuItem }) {
+  return (
+    <article className={`menu-card ticket diet-${item.dietary} flex flex-col p-4`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-ink/50">{item.category_name}</p>
+          <h2 className="mt-1 flex items-center gap-2 font-display text-lg font-semibold">
+            <DietaryMark dietary={item.dietary} />
+            {item.name}
+          </h2>
+        </div>
+        {item.photo_url ? (
+          <img src={item.photo_url} alt="" className="h-14 w-14 rounded-lg object-cover" loading="lazy" />
+        ) : (
+          <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-burgundy/10 font-display text-lg font-semibold text-burgundy">
+            {item.name.slice(0, 1)}
+          </div>
+        )}
+      </div>
+      <p className="mt-3 flex-1 text-sm leading-6 text-ink/75">{item.description}</p>
+      <p className="mt-3 text-sm font-semibold">{unitPrice(item.price, item.unit)}</p>
+      <p className="mt-1 text-xs text-ink/60">
+        {DIETARY_LABEL[item.dietary]} · min {item.min_quantity} {item.unit}
+        {item.min_quantity === 1 ? "" : "s"} · {item.min_guests} guests
+      </p>
+    </article>
+  );
+});
+
 export default function CatalogPage() {
+  const cached = readCache();
   const [params, setParams] = useSearchParams();
   const dietary = readDietary(params.get("dietary"));
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
+  const [shown, setShown] = useState(PAGE);
+  const sentinel = useRef<HTMLDivElement>(null);
 
   function chooseDietary(next: "" | Dietary) {
     const nextParams = new URLSearchParams(params);
@@ -38,27 +74,54 @@ export default function CatalogPage() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
+  useEffect(() => {
+    setShown(PAGE);
+  }, [dietary, categoryId, q]);
+
   const categories = useQuery({
     queryKey: ["categories"],
-    queryFn: () => api<Category[]>("/api/catalog/categories"),
+    queryFn: async () => {
+      const data = await api<Category[]>("/api/catalog/categories");
+      writeCache({ categories: data });
+      return data;
+    },
+    placeholderData: cached.categories,
+    staleTime: 60_000,
   });
   const items = useQuery({
-    queryKey: ["items", categoryId, dietary, q],
-    queryFn: () => {
-      const params = new URLSearchParams();
-      if (categoryId) params.set("category_id", String(categoryId));
-      if (dietary) params.set("dietary", dietary);
-      if (q) params.set("q", q);
-      const query = params.toString();
-      return api<MenuItem[]>(`/api/catalog/items${query ? `?${query}` : ""}`);
+    queryKey: ["items", "all"],
+    queryFn: async () => {
+      const data = await api<MenuItem[]>("/api/catalog/items");
+      writeCache({ items: data });
+      return data;
     },
+    placeholderData: cached.items,
+    staleTime: 60_000,
   });
 
+  const matched = useMemo(
+    () => filterDishes(items.data ?? [], { dietary, query: q, categoryId }),
+    [items.data, dietary, q, categoryId],
+  );
+  const visible = matched.slice(0, shown);
+
   useEffect(() => {
-    applyMenuPalette(paletteForBrowse(dietary, items.data));
-  }, [dietary, items.data]);
+    applyMenuPalette(paletteForBrowse(dietary, matched));
+  }, [dietary, matched]);
 
   useEffect(() => () => applyMenuPalette("blue"), []);
+
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node || shown >= matched.length) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setShown((count) => count + PAGE);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shown, matched.length]);
+
+  const waiting = items.isLoading && !items.data;
 
   return (
     <div className="space-y-5">
@@ -115,36 +178,22 @@ export default function CatalogPage() {
       </div>
 
       {items.isError ? <p className="text-sm text-burgundy">The menu could not be loaded.</p> : null}
-      {items.data && items.data.length === 0 ? <p className="text-sm text-ink/70">No dishes match that filter.</p> : null}
+      {!waiting && items.data && matched.length === 0 ? <p className="text-sm text-ink/70">No dishes match that filter.</p> : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {(items.data ?? []).map((item) => (
-          <article key={item.id} className={`ticket diet-${item.dietary} flex flex-col p-4`}>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-ink/50">{item.category_name}</p>
-                <h2 className="mt-1 flex items-center gap-2 font-display text-lg font-semibold">
-                  <DietaryMark dietary={item.dietary} />
-                  {item.name}
-                </h2>
-              </div>
-              {item.photo_url ? (
-                <img src={item.photo_url} alt="" className="h-14 w-14 rounded-lg object-cover" />
-              ) : (
-                <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-burgundy/10 font-display text-lg font-semibold text-burgundy">
-                  {item.name.slice(0, 1)}
-                </div>
-              )}
-            </div>
-            <p className="mt-3 flex-1 text-sm leading-6 text-ink/75">{item.description}</p>
-            <p className="mt-3 text-sm font-semibold">{unitPrice(item.price, item.unit)}</p>
-            <p className="mt-1 text-xs text-ink/60">
-              {DIETARY_LABEL[item.dietary]} · min {item.min_quantity} {item.unit}
-              {item.min_quantity === 1 ? "" : "s"} · {item.min_guests} guests
-            </p>
-          </article>
-        ))}
-      </div>
+      {waiting ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="skeleton h-40" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {visible.map((item) => (
+            <MenuCard key={item.id} item={item} />
+          ))}
+        </div>
+      )}
+      <div ref={sentinel} className="h-1" />
     </div>
   );
 }

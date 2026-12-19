@@ -61,3 +61,7 @@ One Render instance and one disk file is the deployment. Back up with `sqlite3 /
 ## 11. Hidden dishes stay in the database
 
 The kitchen hides a category or a dish. Past booking lines keep their copied name and price. The public menu omits unavailable dishes and inactive categories. Seeing the hidden rows requires a kitchen session.
+
+## 12. The menu assistant calls the model from the API
+
+`POST /api/assistant/chat` requires a customer session. When `XAI_API_KEY` is set, the API sends the CaterPro system prompt and the live menu to `https://api.grok.com/v1/responses` with model `grok-4.7` and `store: false`. The browser never sees the key. Dish names in the reply are kept only when they exist on the current menu. With no key, or if that call fails, the same route returns a local plan from the menu, the order, and the booking history the client already sent. The book page also plans on the device first so a chip does not wait on the network.

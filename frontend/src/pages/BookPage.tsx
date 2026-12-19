@@ -1,12 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Minus, Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { MessageCircle, Minus, Plus } from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { api, formatTime, rupees, unitPrice } from "../api";
-import { quoteTotal } from "../quote";
+import { AssistantSheet } from "../AssistantSheet";
+import { readCache, saveTemplate, writeCache } from "../menuCache";
+import { filterDishes, quoteTotal } from "../quote";
+import { suggestComplements } from "../suggestions";
 import type { Booking, MenuItem, MealSlot, ShopMeta } from "../types";
 import { DietaryMark, ErrorNote, Field } from "../ui";
 
@@ -23,13 +26,89 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+const DishRow = memo(function DishRow({
+  item,
+  quantity,
+  onChange,
+}: {
+  item: MenuItem;
+  quantity: number;
+  onChange: (id: number, quantity: number) => void;
+}) {
+  return (
+    <div className="dish-row ticket flex flex-wrap items-center gap-3 p-3">
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-2 font-medium">
+          <DietaryMark dietary={item.dietary} />
+          {item.name}
+        </p>
+        <p className="text-xs text-ink/60">
+          {unitPrice(item.price, item.unit)} · min {item.min_quantity} · {item.min_guests} guests
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          className="btn-ghost px-2 py-2"
+          aria-label={`Decrease ${item.name}`}
+          onClick={() => onChange(item.id, quantity <= item.min_quantity ? 0 : quantity - 1)}
+        >
+          <Minus className="h-4 w-4" />
+        </button>
+        <input
+          className="input w-16 px-1 text-center"
+          type="number"
+          min={0}
+          aria-label={`${item.name} quantity`}
+          value={quantity}
+          onChange={(event) => onChange(item.id, Math.max(0, Number(event.target.value) || 0))}
+        />
+        <button
+          type="button"
+          className="btn-ghost px-2 py-2"
+          aria-label={`Increase ${item.name}`}
+          onClick={() => onChange(item.id, quantity === 0 ? item.min_quantity : quantity + 1)}
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+});
+
 export default function BookPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const cached = readCache();
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [formError, setFormError] = useState("");
+  const [search, setSearch] = useState("");
+  const [q, setQ] = useState("");
+  const [budgetText, setBudgetText] = useState("");
+  const [lastAdded, setLastAdded] = useState<number | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [templateName, setTemplateName] = useState("House favourite");
   const meta = useQuery({ queryKey: ["meta"], queryFn: () => api<ShopMeta>("/api/meta") });
-  const menu = useQuery({ queryKey: ["items", "book"], queryFn: () => api<MenuItem[]>("/api/catalog/items") });
+  const menu = useQuery({
+    queryKey: ["items", "all"],
+    queryFn: async () => {
+      const data = await api<MenuItem[]>("/api/catalog/items");
+      writeCache({ items: data });
+      return data;
+    },
+    placeholderData: cached.items,
+    staleTime: 60_000,
+  });
+  const pastOrders = useQuery({
+    queryKey: ["bookings"],
+    queryFn: async () => {
+      const data = await api<Booking[]>("/api/bookings");
+      writeCache({ bookings: data });
+      return data;
+    },
+    placeholderData: cached.bookings,
+    staleTime: 60_000,
+  });
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -46,6 +125,12 @@ export default function BookPage() {
   const eventDate = form.watch("event_date");
   const guestCount = form.watch("guest_count");
   const slotId = form.watch("meal_slot_id");
+  const budgetTotal = budgetText.trim() ? Math.max(0, Math.round(Number(budgetText))) : null;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQ(search.trim()), 200);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
     if (meta.data && !form.getValues("event_date")) {
@@ -73,26 +158,35 @@ export default function BookPage() {
       .filter((line) => line.quantity > 0);
   }, [menu.data, quantities]);
   const quote = quoteTotal(quoteLines.map((line) => ({ price: line.item.price, quantity: line.quantity })));
+  const filteredMenu = useMemo(() => filterDishes(menu.data ?? [], { query: q }), [menu.data, q]);
   const grouped = useMemo(() => {
     const map = new Map<string, MenuItem[]>();
-    for (const item of menu.data ?? []) {
+    for (const item of filteredMenu) {
       const rows = map.get(item.category_name) ?? [];
       rows.push(item);
       map.set(item.category_name, rows);
     }
     return [...map.entries()];
-  }, [menu.data]);
+  }, [filteredMenu]);
+  const selectedIds = useMemo(
+    () => new Set(Object.entries(quantities).filter((entry) => entry[1] > 0).map(([id]) => Number(id))),
+    [quantities],
+  );
+  const anchor = menu.data?.find((item) => item.id === lastAdded) ?? null;
+  const complements = anchor ? suggestComplements(anchor, menu.data ?? [], selectedIds, pastOrders.data ?? []) : [];
 
-  function setQty(id: number, quantity: number) {
+  const setQty = useCallback((id: number, quantity: number) => {
     setQuantities((current) => {
+      if ((current[id] ?? 0) === 0 && quantity > 0) setLastAdded(id);
       const next = { ...current };
       if (quantity <= 0) delete next[id];
       else next[id] = quantity;
       return next;
     });
-  }
+  }, []);
 
   return (
+    <>
     <form
       className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
       onSubmit={form.handleSubmit(async (values) => {
@@ -148,6 +242,9 @@ export default function BookPage() {
             </Field>
             <Field label="Guests" error={form.formState.errors.guest_count?.message}>
               <input className="input" type="number" min={1} {...form.register("guest_count", { valueAsNumber: true })} />
+            </Field>
+            <Field label="Budget, total ₹">
+              <input className="input" inputMode="numeric" value={budgetText} placeholder="Optional" onChange={(event) => setBudgetText(event.target.value.replace(/[^\d]/g, ""))} />
             </Field>
             <Field label="Service" error={form.formState.errors.service_style?.message}>
               <select className="input" {...form.register("service_style")}>
@@ -220,52 +317,68 @@ export default function BookPage() {
               Match plates to guests
             </button>
           </div>
+          <input className="input" value={search} placeholder="Filter the menu" onChange={(event) => setSearch(event.target.value)} />
+          {menu.isLoading && !menu.data ? (
+            <div className="space-y-2" aria-hidden="true">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div key={index} className="skeleton h-16" />
+              ))}
+            </div>
+          ) : null}
+          {anchor && complements.length > 0 ? (
+            <div className="ticket space-y-2 p-3">
+              <p className="text-sm font-medium">Goes with {anchor.name}</p>
+              <div className="flex gap-2 overflow-x-auto">
+                {complements.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="chip shrink-0"
+                    onClick={() => setQty(item.id, item.min_quantity)}
+                  >
+                    + Add {item.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <input className="input w-48" value={templateName} aria-label="Template name" onChange={(event) => setTemplateName(event.target.value)} />
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                const lines = [...selectedIds].map((id) => ({ id, quantity: quantities[id] ?? 0 })).filter((line) => line.quantity > 0);
+                if (lines.length === 0 || !templateName.trim()) return;
+                saveTemplate({ name: templateName.trim(), lines });
+              }}
+            >
+              Save template
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                const latest = (pastOrders.data ?? []).find((booking) => booking.status !== "cancelled");
+                if (!latest || !menu.data) return;
+                const next: Record<number, number> = {};
+                for (const line of latest.items) {
+                  const item = menu.data.find((dish) => dish.id === line.menu_item_id || dish.name === line.item_name);
+                  if (item) next[item.id] = line.quantity;
+                }
+                setQuantities(next);
+              }}
+            >
+              Use latest order
+            </button>
+          </div>
           {grouped.map(([category, rows]) => (
             <div key={category}>
               <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/60">{category}</h3>
               <div className="space-y-2">
-                {rows.map((item) => {
-                  const quantity = quantities[item.id] ?? 0;
-                  return (
-                    <div key={item.id} className="ticket flex flex-wrap items-center gap-3 p-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-2 font-medium">
-                          <DietaryMark dietary={item.dietary} />
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-ink/60">
-                          {unitPrice(item.price, item.unit)} · min {item.min_quantity} · {item.min_guests} guests
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          className="btn-ghost px-2 py-2"
-                          aria-label={`Decrease ${item.name}`}
-                          onClick={() => setQty(item.id, quantity <= item.min_quantity ? 0 : quantity - 1)}
-                        >
-                          <Minus className="h-4 w-4" />
-                        </button>
-                        <input
-                          className="input w-16 px-1 text-center"
-                          type="number"
-                          min={0}
-                          aria-label={`${item.name} quantity`}
-                          value={quantity}
-                          onChange={(event) => setQty(item.id, Math.max(0, Number(event.target.value) || 0))}
-                        />
-                        <button
-                          type="button"
-                          className="btn-ghost px-2 py-2"
-                          aria-label={`Increase ${item.name}`}
-                          onClick={() => setQty(item.id, quantity === 0 ? item.min_quantity : quantity + 1)}
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                {rows.map((item) => (
+                  <DishRow key={item.id} item={item} quantity={quantities[item.id] ?? 0} onChange={setQty} />
+                ))}
               </div>
             </div>
           ))}
@@ -298,5 +411,27 @@ export default function BookPage() {
         </div>
       </aside>
     </form>
+    <button
+      type="button"
+      className="btn fixed bottom-4 right-4 z-20 shadow-card"
+      onClick={() => setAssistantOpen(true)}
+    >
+      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+      Assistant
+    </button>
+    <AssistantSheet
+      open={assistantOpen}
+      onClose={() => setAssistantOpen(false)}
+      menu={menu.data ?? []}
+      quantities={quantities}
+      guestCount={guestCount}
+      budgetTotal={budgetTotal}
+      bookings={pastOrders.data ?? []}
+      onAdd={(id) => {
+        const item = menu.data?.find((dish) => dish.id === id);
+        if (item) setQty(id, quantities[id] ? quantities[id] + 1 : item.min_quantity);
+      }}
+    />
+    </>
   );
 }

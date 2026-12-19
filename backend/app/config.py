@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     # Sliding window shared by login and register, per client address.
     auth_rate_limit: int = 30
     auth_rate_window_seconds: int = 60
+    # Optional. Empty uses the on-device menu planner. Never send this to the browser.
+    xai_api_key: str = ""
 
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_ROOT.parent / ".env"),

@@ -12,6 +12,7 @@ from app.database import absolute_sqlite_url, make_engine, make_session_factory,
 from app.errors import AuthError, BookingError, RateLimitError
 from app.hosting import assert_configured_passwords, assert_stored_passwords, cors_allow_origins
 from app.ratelimit import SlidingWindowLimiter
+from app.routers import assistant as assistant_router
 from app.routers import auth as auth_router
 from app.routers import bookings as bookings_router
 from app.routers import catalog as catalog_router
@@ -56,6 +57,7 @@ def create_app(database_url: str | None = None, testing: bool = False) -> FastAP
     app.state.session_factory = session_factory
     app.state.clock = Clock(settings.shop_timezone)
     app.state.auth_limiter = SlidingWindowLimiter()
+    app.state.assistant_limiter = SlidingWindowLimiter()
 
     app.add_middleware(
         CORSMiddleware,
@@ -82,6 +84,7 @@ def create_app(database_url: str | None = None, testing: bool = False) -> FastAP
     app.include_router(auth_router.router, prefix="/api")
     app.include_router(catalog_router.router, prefix="/api")
     app.include_router(bookings_router.router, prefix="/api")
+    app.include_router(assistant_router.router, prefix="/api")
     register_spa(app)
     return app
 

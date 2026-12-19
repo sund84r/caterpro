@@ -227,3 +227,78 @@ html.dark .diet-pick-nonveg .diet-pick-kicker {
 html.dark .diet-pick-nonveg .diet-pick-copy {
   color: rgb(254 226 226 / 0.86);
 }
+
+.soup-stage {
+  position: relative;
+  width: 5.5rem;
+  height: 5.5rem;
+  color: rgb(var(--ink));
+}
+
+.soup-pot {
+  width: 100%;
+  height: 100%;
+}
+
+.soup-bubble {
+  position: absolute;
+  bottom: 2.4rem;
+  left: 50%;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: rgb(var(--burgundy));
+  animation: soup-rise 1.6s ease-in infinite;
+  will-change: transform, opacity;
+}
+
+.soup-bubble-a {
+  margin-left: -0.85rem;
+}
+
+.soup-bubble-b {
+  margin-left: -0.2rem;
+  animation-delay: 0.35s;
+}
+
+.soup-bubble-c {
+  margin-left: 0.4rem;
+  animation-delay: 0.7s;
+}
+
+@keyframes soup-rise {
+  0% {
+    transform: translateY(8px) scale(0.5);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-28px) scale(1);
+    opacity: 0;
+  }
+}
+
+.skeleton {
+  border-radius: 0.75rem;
+  background: rgb(var(--line));
+  animation: skeleton-fade 1.2s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@keyframes skeleton-fade {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.menu-card,
+.dish-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 7.5rem;
+}
