@@ -1,13 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { api, formatTime, rupees, unitPrice } from "../api";
-import { AssistantSheet } from "../AssistantSheet";
 import { readCache, saveTemplate, writeCache } from "../menuCache";
+import { replaceOrderDraft, setOrderMeta, setOrderQuantity, useOrderDraft } from "../orderDraft";
 import { filterDishes, quoteTotal } from "../quote";
 import { suggestComplements } from "../suggestions";
 import type { Booking, MenuItem, MealSlot, ShopMeta } from "../types";
@@ -80,13 +80,12 @@ export default function BookPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const cached = readCache();
-  const [quantities, setQuantities] = useState<Record<number, number>>({});
+  const quantities = useOrderDraft();
   const [formError, setFormError] = useState("");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [budgetText, setBudgetText] = useState("");
   const [lastAdded, setLastAdded] = useState<number | null>(null);
-  const [assistantOpen, setAssistantOpen] = useState(false);
   const [templateName, setTemplateName] = useState("House favourite");
   const meta = useQuery({ queryKey: ["meta"], queryFn: () => api<ShopMeta>("/api/meta") });
   const menu = useQuery({
@@ -126,6 +125,10 @@ export default function BookPage() {
   const guestCount = form.watch("guest_count");
   const slotId = form.watch("meal_slot_id");
   const budgetTotal = budgetText.trim() ? Math.max(0, Math.round(Number(budgetText))) : null;
+
+  useEffect(() => {
+    setOrderMeta(guestCount, budgetTotal);
+  }, [guestCount, budgetTotal]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQ(search.trim()), 200);
@@ -176,17 +179,11 @@ export default function BookPage() {
   const complements = anchor ? suggestComplements(anchor, menu.data ?? [], selectedIds, pastOrders.data ?? []) : [];
 
   const setQty = useCallback((id: number, quantity: number) => {
-    setQuantities((current) => {
-      if ((current[id] ?? 0) === 0 && quantity > 0) setLastAdded(id);
-      const next = { ...current };
-      if (quantity <= 0) delete next[id];
-      else next[id] = quantity;
-      return next;
-    });
-  }, []);
+    if ((quantities[id] ?? 0) === 0 && quantity > 0) setLastAdded(id);
+    setOrderQuantity(id, quantity);
+  }, [quantities]);
 
   return (
-    <>
     <form
       className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
       onSubmit={form.handleSubmit(async (values) => {
@@ -303,15 +300,13 @@ export default function BookPage() {
               className="btn-ghost"
               onClick={() => {
                 if (!Number.isFinite(guestCount)) return;
-                setQuantities((current) => {
-                  const next = { ...current };
-                  for (const item of menu.data ?? []) {
-                    if ((item.unit === "plate" || item.unit === "piece") && (next[item.id] ?? 0) > 0) {
-                      next[item.id] = Math.max(item.min_quantity, guestCount);
-                    }
+                const next = { ...quantities };
+                for (const item of menu.data ?? []) {
+                  if ((item.unit === "plate" || item.unit === "piece") && (next[item.id] ?? 0) > 0) {
+                    next[item.id] = Math.max(item.min_quantity, guestCount);
                   }
-                  return next;
-                });
+                }
+                replaceOrderDraft(next);
               }}
             >
               Match plates to guests
@@ -366,7 +361,7 @@ export default function BookPage() {
                   const item = menu.data.find((dish) => dish.id === line.menu_item_id || dish.name === line.item_name);
                   if (item) next[item.id] = line.quantity;
                 }
-                setQuantities(next);
+                replaceOrderDraft(next);
               }}
             >
               Use latest order
@@ -411,27 +406,5 @@ export default function BookPage() {
         </div>
       </aside>
     </form>
-    <button
-      type="button"
-      className="btn fixed bottom-4 right-4 z-20 shadow-card"
-      onClick={() => setAssistantOpen(true)}
-    >
-      <MessageCircle className="h-4 w-4" aria-hidden="true" />
-      Assistant
-    </button>
-    <AssistantSheet
-      open={assistantOpen}
-      onClose={() => setAssistantOpen(false)}
-      menu={menu.data ?? []}
-      quantities={quantities}
-      guestCount={guestCount}
-      budgetTotal={budgetTotal}
-      bookings={pastOrders.data ?? []}
-      onAdd={(id) => {
-        const item = menu.data?.find((dish) => dish.id === id);
-        if (item) setQty(id, quantities[id] ? quantities[id] + 1 : item.min_quantity);
-      }}
-    />
-    </>
   );
 }

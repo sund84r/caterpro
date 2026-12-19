@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, UtensilsCrossed } from "lucide-react";
 import { api } from "./api";
+import { AssistantButton } from "./AssistantButton";
 import { clearSession, readSession, useSession } from "./session";
 import { LoadingScreen } from "./LoadingScreen";
 import { ThemeToggle } from "./theme";
@@ -138,6 +139,7 @@ export default function App() {
         </Routes>
         </Suspense>
       </main>
+      <AssistantButton />
     </div>
   );
 }
