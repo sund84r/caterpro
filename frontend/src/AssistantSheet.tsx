@@ -36,15 +36,14 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sending, setSending] = useState(false);
-  const [addedHere, setAddedHere] = useState(false);
+  const [pickedIds, setPickedIds] = useState<number[]>([]);
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const hasSelection = Object.values(quantities).some((quantity) => quantity > 0);
-  const showBookMenu = addedHere && hasSelection;
+  const showBookMenu = pickedIds.some((id) => (quantities[id] ?? 0) > 0);
 
   useEffect(() => {
-    if (!open) setAddedHere(false);
+    if (!open) setPickedIds([]);
   }, [open]);
 
   useEffect(() => {
@@ -70,7 +69,7 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
     const minimum = item?.min_quantity ?? 1;
     const current = quantities[id] ?? 0;
     const next = direction > 0 ? (current === 0 ? minimum : current + 1) : current <= minimum ? 0 : current - 1;
-    if (direction > 0) setAddedHere(true);
+    if (direction > 0) setPickedIds((currentIds) => (currentIds.includes(id) ? currentIds : [...currentIds, id]));
     onChange(id, next);
   }
 
