@@ -37,7 +37,7 @@ export function homeFor(role: Role) {
 }
 
 export function pathAllowed(role: Role, path: string) {
-  const clean = path.split("?")[0];
+  const clean = path.split("?")[0].split("#")[0];
   if (!clean.startsWith("/") || clean.startsWith("//") || clean === "/login") return false;
   if (role === "customer") {
     return clean === "/" || clean === "/catalog" || clean === "/book" || clean === "/bookings";

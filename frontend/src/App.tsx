@@ -147,7 +147,7 @@ export default function App() {
 function RequireCustomer({ children }: { children: JSX.Element }) {
   const session = useSession();
   const location = useLocation();
-  if (!session) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+  if (!session) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.hash)}`} replace />;
   if (session.role !== "customer") {
     return (
       <section className="ticket mx-auto max-w-lg p-6">

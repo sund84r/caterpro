@@ -1,5 +1,6 @@
 import { Minus, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api, rupees } from "./api";
 import { repeatedNames, trendingNames } from "./menuCache";
 import { planMenu, type PlanDish } from "./planner";
@@ -35,8 +36,10 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sending, setSending] = useState(false);
+  const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const hasSelection = Object.values(quantities).some((quantity) => quantity > 0);
 
   useEffect(() => {
     if (!open) return;
@@ -46,6 +49,15 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
   }, [open, messages, sending]);
 
   if (!open) return null;
+
+  function goToBook() {
+    onClose();
+    if (window.location.pathname === "/book") {
+      document.getElementById("book-dishes")?.scrollIntoView({ block: "start" });
+      return;
+    }
+    navigate("/book#dishes");
+  }
 
   function step(id: number, direction: 1 | -1) {
     const item = menu.find((dish) => dish.id === id);
@@ -210,15 +222,21 @@ export function AssistantSheet({ open, onClose, menu, quantities, guestCount, bu
               }}
             />
           </label>
-          <button
-            className="btn shrink-0"
-            type="button"
-            disabled={sending}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => void ask()}
-          >
-            {sending ? "Sending…" : "Send"}
-          </button>
+          {hasSelection ? (
+            <button className="btn shrink-0" type="button" onPointerDown={(event) => event.preventDefault()} onClick={goToBook}>
+              Book menu
+            </button>
+          ) : (
+            <button
+              className="btn shrink-0"
+              type="button"
+              disabled={sending}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => void ask()}
+            >
+              {sending ? "Sending…" : "Send"}
+            </button>
+          )}
         </div>
       </section>
     </div>

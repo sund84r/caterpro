@@ -11,6 +11,7 @@ describe("role homes and guards", () => {
 
   it("keeps each role on the routes that belong to them", () => {
     expect(pathAllowed("customer", "/book")).toBe(true);
+    expect(pathAllowed("customer", "/book#dishes")).toBe(true);
     expect(pathAllowed("customer", "/staff")).toBe(false);
     expect(pathAllowed("customer", "/login")).toBe(false);
     expect(pathAllowed("staff", "/staff/catalog")).toBe(true);

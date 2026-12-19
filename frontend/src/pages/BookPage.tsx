@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { api, formatTime, rupees, unitPrice } from "../api";
 import { readCache, saveTemplate, writeCache } from "../menuCache";
@@ -78,6 +78,7 @@ const DishRow = memo(function DishRow({
 
 export default function BookPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const cached = readCache();
   const quantities = useOrderDraft();
@@ -129,6 +130,11 @@ export default function BookPage() {
   useEffect(() => {
     setOrderMeta(guestCount, budgetTotal);
   }, [guestCount, budgetTotal]);
+
+  useEffect(() => {
+    if (location.hash !== "#dishes") return;
+    document.getElementById("book-dishes")?.scrollIntoView({ block: "start" });
+  }, [location.hash, menu.data]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQ(search.trim()), 200);
@@ -292,7 +298,7 @@ export default function BookPage() {
           </div>
         </section>
 
-        <section className="space-y-5">
+        <section id="book-dishes" className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-2xl">Dishes</h2>
             <button
